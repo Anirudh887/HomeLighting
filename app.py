@@ -14,6 +14,7 @@ from strips import ROOT, load_config, save_config
 
 PORT = 8765
 PAGE = ROOT / "web" / "index.html"
+ICON = ROOT / "web" / "icon.svg"
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
@@ -128,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/icon.svg":
+            self.reply(200, ICON.read_bytes(), "image/svg+xml")
         elif self.path == "/api/state":
             self.reply(200, controller.state())
         else:
