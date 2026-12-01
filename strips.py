@@ -6,6 +6,28 @@ import tinytuya
 
 ROOT = Path(__file__).parent
 DEVICES_FILE = ROOT / "devices.json"
+DEFAULTS_FILE = ROOT / "config.json"     # defaults, kept in git
+SETTINGS_FILE = ROOT / "settings.json"   # this household's live settings, git-ignored
+
+
+def merge(base, override):
+    """Copy of `base` with `override` laid over it, merging nested dicts."""
+    out = dict(base)
+    for key, value in override.items():
+        out[key] = merge(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+    return out
+
+
+def load_config():
+    """Defaults from config.json with the saved settings on top."""
+    cfg = json.loads(DEFAULTS_FILE.read_text(encoding="utf-8"))
+    if SETTINGS_FILE.exists():
+        cfg = merge(cfg, json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
+    return cfg
+
+
+def save_config(cfg):
+    SETTINGS_FILE.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
 
 def load_devices():

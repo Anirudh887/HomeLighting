@@ -5,3 +5,5 @@ devices.json
 tinytuya.json
 tuya-raw.json
 snapshot.json
+# live settings written by the panel; config.json holds the defaults
+settings.json

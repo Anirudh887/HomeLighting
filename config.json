@@ -4,6 +4,7 @@
   "smoothing": 0.5,
   "min_change": 6,
   "saturation_boost": 1.3,
+  "screen_look": "natural",
   "ignore_black_bars": true,
   "music_mode": true,
   "music": {
@@ -13,19 +14,5 @@
     "beat_hue_step": 0.13,
     "hue_drift": 0.002
   },
-  "strips": {
-    "TV Lenovo Smart LED Lightstrip": {
-      "mode": "solid",
-      "colour": "#ffa60d",
-      "brightness": 1.0,
-      "edge": "all"
-    },
-    "Work table": {
-      "mode": "solid",
-      "colour": "#ffb638",
-      "brightness": 0.8,
-      "edge": "all"
-    }
-  },
-  "screen_look": "natural"
+  "strips": {}
 }

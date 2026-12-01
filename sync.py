@@ -2,11 +2,12 @@
 following the screen, or reacting to the PC's audio.
 
 Normally started through app.py (the web panel). From the command line:
-  .venv\\Scripts\\python.exe sync.py                              run config.json as it is
+  .venv\\Scripts\\python.exe sync.py                              run the saved settings
   .venv\\Scripts\\python.exe sync.py --mode music --strips "Work table"
 Ctrl+C to stop. --seconds N stops by itself (for testing).
 
-config.json:
+Settings: config.json holds the defaults (in git); the panel saves what you
+change to settings.json (git-ignored), which is laid over the defaults.
   fps               colour updates per second
   monitor           screen mode: 1 = primary display, 2 = second, ...
   smoothing         screen mode: 0 = jump to each new colour, 0.9 = very slow fade
@@ -30,7 +31,6 @@ config.json:
 """
 import argparse
 import colorsys
-import json
 import socket
 import threading
 import time
@@ -39,7 +39,7 @@ import warnings
 import numpy as np
 import tinytuya
 
-from strips import ROOT, connect, load_devices
+from strips import connect, load_config, load_devices
 
 STRIP_DEFAULTS = {"mode": "off", "colour": "#ffb347", "brightness": 1.0, "edge": "all"}
 EDGES = ("all", "top", "bottom", "left", "right")
@@ -372,7 +372,7 @@ class Engine:
 
 
 def main():
-    cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    cfg = load_config()
     parser = argparse.ArgumentParser(description="Drive Tuya strips from the screen or from music.")
     parser.add_argument("--mode", choices=["off", "solid", "screen", "music"],
                         help="override the mode of --strips (default: every strip in config.json)")

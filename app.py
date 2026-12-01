@@ -10,10 +10,9 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import sync
-from strips import ROOT
+from strips import ROOT, load_config, save_config
 
 PORT = 8765
-CONFIG = ROOT / "config.json"
 PAGE = ROOT / "web" / "index.html"
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -27,7 +26,7 @@ class Controller:
     thread reads them on every update, so changes take effect at once."""
 
     def __init__(self):
-        self.cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+        self.cfg = load_config()
         self.engine = sync.Engine()
         self.guard = threading.Lock()
         self.error = None
@@ -89,7 +88,7 @@ class Controller:
                 if ps.get("edge") in sync.EDGES:
                     s["edge"] = ps["edge"]
             self.error = None
-            CONFIG.write_text(json.dumps(c, indent=2) + "\n", encoding="utf-8")
+            save_config(c)
 
     def run_forever(self):
         while True:
