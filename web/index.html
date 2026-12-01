@@ -31,18 +31,72 @@
   input[type=color] { height:44px; padding:4px; }
   #error { color:#ff8a80; font-size:14px; margin:0 0 14px; }
   #error:empty { display:none; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+  header h1 { margin:0; }
+  #theme { font-size:13px; padding:8px 12px; }
+
+  /* Neon theme: each strip card glows in the colour of its mode (--glow). */
+  [data-theme=neon] { --bg:#07060d; --card:#0d0b18; --line:#2b1f55; --text:#e9e6ff; --dim:#8d86b8; --accent:#b6ff3c; --glow:var(--accent); }
+  [data-theme=neon] h1 { color:#fff; text-shadow:0 0 6px #ff2bd6, 0 0 18px rgba(255,43,214,.7); }
+  [data-theme=neon] h2 { color:var(--accent); text-shadow:0 0 8px color-mix(in srgb, var(--accent) 70%, transparent); }
+  [data-theme=neon] .strip[data-mode=off] { --glow:#b9b3e0; }
+  [data-theme=neon] .strip[data-mode=screen] { --glow:#00e5ff; }
+  [data-theme=neon] .strip[data-mode=music] { --glow:#ff2bd6; }
+  [data-theme=neon] .strip:not([data-mode=off]) { border-color:var(--glow);
+    box-shadow:0 0 12px color-mix(in srgb, var(--glow) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--glow) 8%, transparent); }
+  [data-theme=neon] button { background:transparent; color:var(--dim); }
+  [data-theme=neon] button:hover { border-color:var(--glow); color:var(--text); }
+  [data-theme=neon] button.active { background:transparent; color:var(--glow); border-color:var(--glow); font-weight:500;
+    box-shadow:0 0 10px color-mix(in srgb, var(--glow) 60%, transparent); text-shadow:0 0 8px var(--glow); }
+  [data-theme=neon] select, [data-theme=neon] input[type=color] { background:var(--card); }
+  [data-theme=neon] input[type=range], [data-theme=neon] input[type=checkbox] { accent-color:var(--glow); }
+  [data-theme=neon] .row output { color:var(--glow); }
+  [data-theme=neon] button:focus-visible, [data-theme=neon] input:focus-visible, [data-theme=neon] select:focus-visible { outline-color:var(--glow); }
+  .tag { display:none; }
+  [data-theme=neon] main { max-width:440px; }
+  [data-theme=neon] h1, [data-theme=neon] h3 { font-weight:500; }
+  [data-theme=neon] h3 { font-size:16px; color:#fff; }
+  [data-theme=neon] h2 { text-transform:none; letter-spacing:.08em; font-size:12px; font-weight:500; }
+  [data-theme=neon] .strip-head { align-items:center; }
+  [data-theme=neon] .strip:not([data-mode=off]) .tag { display:inline-block; font-size:12px; padding:2px 10px; border-radius:99px;
+    white-space:nowrap; color:var(--glow); border:1px solid var(--glow); }
+  [data-theme=neon] button { font-size:13px; padding:10px 2px; border-radius:8px; }
+  [data-theme=neon] #theme { padding:6px 12px; border-radius:99px; color:#00e5ff; border-color:#00e5ff;
+    box-shadow:0 0 10px rgba(0,229,255,.5); text-shadow:0 0 8px rgba(0,229,255,.9); }
+  [data-theme=neon] .row > label { font-size:13px; color:var(--dim); margin-bottom:8px; }
+  [data-theme=neon] label.check { color:var(--text); font-size:14px; }
+  /* Colour swatch: a glowing block of the strip's colour. */
+  [data-theme=neon] input[type=color] { height:36px; padding:0; border:none; border-radius:8px; background:none;
+    box-shadow:0 0 14px color-mix(in srgb, var(--swatch, var(--glow)) 70%, transparent); }
+  [data-theme=neon] input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+  [data-theme=neon] input[type=color]::-webkit-color-swatch { border:none; border-radius:8px; }
+  [data-theme=neon] input[type=color]::-moz-color-swatch { border:none; border-radius:8px; }
+  /* Select with a chevron in the glow colour. */
+  [data-theme=neon] select { appearance:none; font-size:14px; padding:10px 34px 10px 12px; background-color:transparent; background-repeat:no-repeat;
+    background-image:linear-gradient(45deg, transparent 50%, var(--glow) 50%), linear-gradient(135deg, var(--glow) 50%, transparent 50%);
+    background-position:calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size:5px 5px; }
+  [data-theme=neon] select option { background:var(--card); color:var(--text); }
+  /* Slider: thin track, glowing fill up to --p, hollow glowing knob. */
+  [data-theme=neon] input[type=range] { appearance:none; height:16px; background:transparent; margin:0; }
+  [data-theme=neon] input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px;
+    background:linear-gradient(to right, var(--glow) var(--p, 50%), #221a44 var(--p, 50%)); box-shadow:0 0 8px color-mix(in srgb, var(--glow) 55%, transparent); }
+  [data-theme=neon] input[type=range]::-webkit-slider-thumb { appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%;
+    background:var(--bg); border:2px solid var(--glow); box-shadow:0 0 10px var(--glow); }
+  [data-theme=neon] input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:#221a44; }
+  [data-theme=neon] input[type=range]::-moz-range-progress { height:4px; border-radius:2px; background:var(--glow); box-shadow:0 0 8px var(--glow); }
+  [data-theme=neon] input[type=range]::-moz-range-thumb { width:12px; height:12px; border-radius:50%; background:var(--bg); border:2px solid var(--glow); box-shadow:0 0 10px var(--glow); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Home Lighting</h1>
+  <header><h1>Home Lighting</h1><button id="theme"></button></header>
   <p id="error" role="alert"></p>
 
   <div id="strips"></div>
 
   <template id="strip-template">
     <section class="strip">
-      <div class="strip-head"><h3></h3><span class="status"></span></div>
+      <div class="strip-head"><h3></h3><span><span class="status"></span><span class="tag"></span></span></div>
       <div class="modes">
         <button data-mode="off">Off</button>
         <button data-mode="solid">Colour</button>
@@ -179,6 +233,11 @@ function render() {
 
   for (const s of state.strips) {
     const el = card(s.name);
+    el.dataset.mode = s.mode;
+    // In the neon theme a strip in Colour mode glows in its own colour.
+    if (s.mode === 'solid') el.style.setProperty('--glow', readable(s.colour)); else el.style.removeProperty('--glow');
+    el.style.setProperty('--swatch', s.colour);
+    el.querySelector('.tag').textContent = { off: '', solid: 'Colour', screen: 'Screen sync', music: 'Music' }[s.mode];
     el.querySelector('.status').textContent = s.status.startsWith('not reachable') ? 'Not reachable' : '';
     el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === s.mode));
     el.querySelector('.colour-row').hidden = !(s.mode === 'solid' || (s.mode === 'music' && style === 'strip'));
@@ -210,7 +269,25 @@ function render() {
     set($(id), value);
     $(id + '-out').textContent = $(id).value;
   }
+  document.querySelectorAll('input[type=range]').forEach(fillRange);
 }
+
+// A dark strip colour (navy, deep red) would make unreadable neon text, so the
+// glow uses the same hue lifted to a readable lightness. The swatch stays true.
+function readable(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  return `hsl(${Math.round(h * 60 + 360) % 360} ${Math.round(s * 100)}% ${Math.round(Math.max(l, 0.62) * 100)}%)`;
+}
+
+// The neon slider draws its glowing fill up to --p (percent along the track).
+function fillRange(input) {
+  input.style.setProperty('--p', ((input.value - input.min) / (input.max - input.min)) * 100 + '%');
+}
+document.addEventListener('input', (e) => { if (e.target.type === 'range') fillRange(e.target); });
 
 $('colour-style').onchange = (e) => call({
   music: { colour: { strip: 'strip', rainbow: null, pick: $('colour-pick').value || '#ff5500' }[e.target.value] },
@@ -225,6 +302,17 @@ bind('min-brightness', (v) => ({ music: { min_brightness: v } }));
 bind('smoothing', (v) => ({ smoothing: v }));
 bind('saturation', (v) => ({ saturation_boost: v }));
 bind('fps', (v) => ({ fps: v }));
+
+// The theme is a per-device preference, so it lives in the browser, not config.json.
+function theme(name) {
+  document.documentElement.dataset.theme = name;
+  $('theme').textContent = name === 'neon' ? 'Classic theme' : 'Neon theme';
+  try { localStorage.setItem('theme', name); } catch {}  // storage can be blocked; the switch still works
+}
+$('theme').onclick = () => theme(document.documentElement.dataset.theme === 'neon' ? 'classic' : 'neon');
+let saved = null;
+try { saved = localStorage.getItem('theme'); } catch {}
+theme(saved || 'classic');
 
 call();
 setInterval(() => { if (!timer) call(); }, 3000);
