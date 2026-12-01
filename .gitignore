@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+# tinytuya wizard output: contains API credentials and device local keys
+devices.json
+tinytuya.json
+tuya-raw.json
+snapshot.json

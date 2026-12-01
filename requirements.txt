@@ -1,0 +1,4 @@
+tinytuya
+mss
+numpy
+soundcard
