@@ -313,7 +313,9 @@ function theme(name) {
 $('theme').onclick = () => theme(document.documentElement.dataset.theme === 'neon' ? 'classic' : 'neon');
 let saved = null;
 try { saved = localStorage.getItem('theme'); } catch {}
-theme(saved || 'classic');
+// ?theme=neon (or classic) in the address picks the theme directly.
+theme(new URLSearchParams(location.search).get('theme') === 'neon' ? 'neon'
+  : new URLSearchParams(location.search).get('theme') === 'classic' ? 'classic' : saved || 'classic');
 
 call();
 setInterval(() => { if (!timer) call(); }, 3000);

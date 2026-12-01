@@ -7,6 +7,14 @@ web panel lets any phone or computer on the same Wi-Fi switch modes.
 Built for Lenovo Smart LED Lightstrips paired through the Smart Life app, and it
 should work with other Tuya Wi-Fi RGB lights that speak the same local protocol.
 
+## Screenshots
+
+The control panel in its two themes, shown with example strips.
+
+| Classic | Neon |
+|---|---|
+| <img src="docs/panel-classic.png" alt="Control panel in the classic theme: three strip cards in Screen, Music and Colour modes, with screen sync, music and speed settings below" width="320"> | <img src="docs/panel-neon.png" alt="The same control panel in the neon theme, where each strip card glows in the colour of its mode" width="320"> |
+
 ## What it does
 
 Each strip has its own mode:
