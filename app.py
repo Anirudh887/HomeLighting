@@ -10,11 +10,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import sync
-from strips import ROOT, connect, find_devices, load_devices
+from strips import ROOT
 
 PORT = 8765
 CONFIG = ROOT / "config.json"
 PAGE = ROOT / "web" / "index.html"
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 
 def clamp(value, low, high, kind=float):
@@ -22,39 +23,40 @@ def clamp(value, low, high, kind=float):
 
 
 class Controller:
-    """Holds the current mode and settings. The HTTP threads change them; the
-    main thread runs the sync and restarts it whenever something changes."""
+    """Holds the settings. The HTTP threads change them; the engine on the main
+    thread reads them on every update, so changes take effect at once."""
 
     def __init__(self):
         self.cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        self.mode = "off"
-        self.error = None
+        self.engine = sync.Engine()
         self.guard = threading.Lock()
-        self.changed = threading.Event()
-        self.idle = threading.Event()
-        self.idle.set()
+        self.error = None
+
+    def snapshot(self):
+        with self.guard:
+            return json.loads(json.dumps(self.cfg))
 
     def state(self):
         import mss
 
         with mss.MSS() as sct:
             monitors = len(sct.monitors) - 1
-        with self.guard:
-            return {
-                "mode": self.mode,
-                "error": self.error,
-                "config": self.cfg,
-                "strips": [d["name"] for d in load_devices()],
-                "monitors": monitors,
-            }
+        cfg = self.snapshot()
+        statuses = self.engine.statuses()
+        return {
+            "error": self.error,
+            "config": cfg,
+            "monitors": monitors,
+            "strips": [
+                {"name": name, "status": statuses.get(name, "idle"), **sync.strip_settings(cfg, name)}
+                for name in self.engine.devices
+            ],
+        }
 
     def apply(self, patch):
-        """Merge validated settings from the page, save them, restart the sync."""
-        known = {d["name"] for d in load_devices()}
+        """Merge validated settings from the page and save them."""
         with self.guard:
             c, m = self.cfg, self.cfg["music"]
-            if "strips" in patch:
-                c["strips"] = [s for s in patch["strips"] if s in known]
             if "fps" in patch:
                 c["fps"] = clamp(patch["fps"], 1, 15, int)
             if "monitor" in patch:
@@ -63,49 +65,40 @@ class Controller:
                 c["smoothing"] = clamp(patch["smoothing"], 0, 0.95)
             if "saturation_boost" in patch:
                 c["saturation_boost"] = clamp(patch["saturation_boost"], 0.5, 3)
+            if "ignore_black_bars" in patch:
+                c["ignore_black_bars"] = bool(patch["ignore_black_bars"])
             pm = patch.get("music", {})
-            if "colour" in pm:
-                colour = pm["colour"]
-                if colour in (None, "current") or re.fullmatch(r"#[0-9a-fA-F]{6}", str(colour)):
-                    m["colour"] = colour
+            if "colour" in pm and (pm["colour"] in (None, "strip") or HEX.fullmatch(str(pm["colour"]))):
+                m["colour"] = pm["colour"]
             if "min_brightness" in pm:
                 m["min_brightness"] = clamp(pm["min_brightness"], 0, 1)
             if "decay" in pm:
                 m["decay"] = clamp(pm["decay"], 0, 0.95)
-            if patch.get("mode") in ("off", "screen", "music"):
-                self.mode = patch["mode"]
+            for name, ps in patch.get("strips", {}).items():
+                if name not in self.engine.devices:
+                    continue
+                s = c.setdefault("strips", {}).setdefault(name, dict(sync.STRIP_DEFAULTS))
+                if ps.get("mode") in ("off", "solid", "screen", "music"):
+                    s["mode"] = ps["mode"]
+                if "colour" in ps and HEX.fullmatch(str(ps["colour"])):
+                    s["colour"] = ps["colour"]
+                if "brightness" in ps:
+                    s["brightness"] = clamp(ps["brightness"], 0.01, 1)
+                if ps.get("edge") in sync.EDGES:
+                    s["edge"] = ps["edge"]
             self.error = None
             CONFIG.write_text(json.dumps(c, indent=2) + "\n", encoding="utf-8")
-        self.changed.set()
-
-    def power(self, on):
-        """Stop syncing, then switch the selected strips on or off."""
-        self.apply({"mode": "off"})
-        self.idle.wait(6)
-        for dev in find_devices(self.cfg["strips"]):
-            bulb = connect(dev)
-            bulb.turn_on() if on else bulb.turn_off()
-            bulb.close()
 
     def run_forever(self):
         while True:
-            if not self.changed.wait(0.5):  # short waits keep Ctrl+C responsive
-                continue
-            self.changed.clear()
-            with self.guard:
-                mode, cfg = self.mode, json.loads(json.dumps(self.cfg))
-            if mode == "off":
-                continue
-            self.idle.clear()
             try:
-                if not cfg["strips"]:
-                    raise ValueError("Select at least one strip.")
-                sync.run(cfg, mode, self.changed.is_set)
-            except (Exception, SystemExit) as e:
-                with self.guard:
-                    self.error, self.mode = str(e), "off"
-            finally:
-                self.idle.set()
+                self.engine.run(self.snapshot)
+                return  # Ctrl+C
+            except Exception as e:  # e.g. no audio device; show it and keep serving
+                self.error = str(e)
+                self.apply({"strips": {n: {"mode": "off"} for n in self.engine.devices}})
+                self.error = f"Stopped: {e}"
+                self.engine = sync.Engine()
 
 
 controller = Controller()
@@ -143,15 +136,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local_only():
             return
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            if self.path == "/api/state":
-                controller.apply(body)
-            elif self.path == "/api/power":
-                controller.power(bool(body.get("on")))
-            else:
+            if self.path != "/api/state":
                 return self.reply(404, {"error": "Not found."})
+            controller.apply(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"))
             self.reply(200, controller.state())
-        except (Exception, SystemExit) as e:
+        except Exception as e:
             self.reply(400, {"error": str(e)})
 
     def log_message(self, *args):
@@ -175,10 +164,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"Home Lighting is running.\n  This PC:        http://localhost:{PORT}"
           f"\n  Phone / others: http://{lan_address()}:{PORT}\nCtrl+C to stop.")
-    try:
-        controller.run_forever()
-    except KeyboardInterrupt:
-        pass
+    controller.run_forever()
 
 
 if __name__ == "__main__":
