@@ -133,3 +133,7 @@ it.
   rather than frame-accurate sync.
 - Music mode listens to the default Windows output device and keys off bass
   (30–180 Hz).
+
+## License
+
+[MIT](LICENSE)
