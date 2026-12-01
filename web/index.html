@@ -77,6 +77,13 @@
       <select id="monitor"></select>
     </div>
     <div class="row">
+      <label for="look">Look</label>
+      <select id="look">
+        <option value="natural">Natural: the scene's own colours</option>
+        <option value="horror">Horror: deep red to orange only</option>
+      </select>
+    </div>
+    <div class="row">
       <label class="check"><input type="checkbox" id="bars"> Ignore black bars</label>
     </div>
     <div class="row">
@@ -195,6 +202,8 @@ function render() {
   }
   set($('monitor'), c.monitor);
   $('bars').checked = c.ignore_black_bars;
+  set($('look'), c.screen_look || 'natural');
+  $('saturation').closest('.row').hidden = c.screen_look === 'horror';  // no effect in horror
 
   const sliders = { decay: m.decay, 'min-brightness': m.min_brightness, smoothing: c.smoothing, saturation: c.saturation_boost, fps: c.fps };
   for (const [id, value] of Object.entries(sliders)) {
@@ -208,6 +217,7 @@ $('colour-style').onchange = (e) => call({
 });
 $('colour-pick').oninput = (e) => later({ music: { colour: e.target.value } });
 $('monitor').onchange = (e) => call({ monitor: +e.target.value });
+$('look').onchange = (e) => call({ screen_look: e.target.value });
 $('bars').onchange = (e) => call({ ignore_black_bars: e.target.checked });
 const bind = (id, patch) => $(id).oninput = (e) => { $(id + '-out').textContent = e.target.value; later(patch(+e.target.value)); };
 bind('decay', (v) => ({ music: { decay: v } }));

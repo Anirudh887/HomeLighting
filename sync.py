@@ -12,6 +12,8 @@ config.json:
   smoothing         screen mode: 0 = jump to each new colour, 0.9 = very slow fade
   min_change        screen mode: skip updates smaller than this (0-255)
   saturation_boost  screen mode: >1 makes colours more vivid than the raw average
+  screen_look       screen mode: "natural" = the scene's own colours; "horror" = keep
+                    everything between deep red and orange, shifting with the scene
   ignore_black_bars screen mode: leave letterbox / pillarbox bars out of the colour
   music_mode        use the strip's fast "music" channel when it has one
   music.colour          "strip" = each strip's own colour; null = changing colours;
@@ -188,11 +190,30 @@ class ScreenSource:
         for edge in edges:
             r, g, b = regions[edge].reshape(-1, 3).mean(axis=0) / 255
             hue, sat, val = colorsys.rgb_to_hsv(r, g, b)
-            target = np.array(colorsys.hsv_to_rgb(hue, min(1.0, sat * cfg["saturation_boost"]), val)) * 255
+            if cfg.get("screen_look") == "horror":
+                hue, sat = self.horror(hue, sat)
+            else:
+                sat = min(1.0, sat * cfg["saturation_boost"])
+            target = np.array(colorsys.hsv_to_rgb(hue, sat, val)) * 255
             previous = self.smoothed.get(edge)
             self.smoothed[edge] = target if previous is None else previous * a + target * (1 - a)
             out[edge] = self.smoothed[edge]
         return out
+
+    @staticmethod
+    def horror(hue, sat):
+        """Squeeze any scene colour into deep red .. orange. Red stays red, yellow
+        and green scenes come out orange, cold ones blood red; brightness still
+        follows the scene."""
+        degrees = hue * 360
+        if degrees <= 60:        # red .. yellow  ->  red .. orange
+            warmth = degrees / 60
+        elif degrees <= 180:     # yellow .. cyan ->  orange fading back to red
+            warmth = 1 - (degrees - 60) / 120
+        else:                    # blue, purple, pink -> red
+            warmth = 0.0
+        warmth = 0.45 + (warmth - 0.45) * min(1.0, sat * 2)  # grey scenes sit mid-range
+        return warmth * 35 / 360, 0.85 + 0.15 * sat
 
     @staticmethod
     def crop_bars(frame, dark=20):

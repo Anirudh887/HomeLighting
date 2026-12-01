@@ -15,16 +15,17 @@
   },
   "strips": {
     "TV Lenovo Smart LED Lightstrip": {
-      "mode": "off",
-      "colour": "#ffb347",
+      "mode": "solid",
+      "colour": "#ffa60d",
       "brightness": 1.0,
       "edge": "all"
     },
     "Work table": {
-      "mode": "screen",
+      "mode": "solid",
       "colour": "#ffb638",
       "brightness": 0.8,
       "edge": "all"
     }
-  }
+  },
+  "screen_look": "natural"
 }

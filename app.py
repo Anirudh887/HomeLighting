@@ -65,6 +65,8 @@ class Controller:
                 c["smoothing"] = clamp(patch["smoothing"], 0, 0.95)
             if "saturation_boost" in patch:
                 c["saturation_boost"] = clamp(patch["saturation_boost"], 0.5, 3)
+            if patch.get("screen_look") in ("natural", "horror"):
+                c["screen_look"] = patch["screen_look"]
             if "ignore_black_bars" in patch:
                 c["ignore_black_bars"] = bool(patch["ignore_black_bars"])
             pm = patch.get("music", {})
