@@ -162,6 +162,47 @@ def music_colours(cfg):
             yield tuple(int(c * 255) for c in colorsys.hsv_to_rgb(h, s, value))
 
 
+def acquire_lock():
+    """Two copies driving the same strip fight each other and make it flicker,
+    so only one process (sync.py or app.py) may run at a time."""
+    lock = socket.socket()
+    try:
+        lock.bind(("127.0.0.1", 47812))
+    except OSError:
+        raise SystemExit("Home Lighting is already running (sync.py or app.py). Stop it first.")
+    return lock
+
+
+def run(cfg, mode, should_stop=lambda: False):
+    """Drive the configured strips in `mode` until should_stop() is true or
+    Ctrl+C. Must run on the main thread (audio capture needs it on Windows).
+    Returns the number of colour updates sent."""
+    bulb = tinytuya.BulbDevice
+    # Beats should snap; screen colours should glide.
+    transition = bulb.MUSIC_TRANSITION_JUMP if mode == "music" else bulb.MUSIC_TRANSITION_FADE
+    keep = mode == "music" and cfg["music"].get("colour") == "current"
+    workers = [StripWorker(d, cfg["music_mode"], transition, keep) for d in find_devices(cfg["strips"])]
+    for w in workers:
+        w.start()
+    colours = music_colours(cfg) if mode == "music" else screen_colours(cfg)
+    updates = 0
+    try:
+        for rgb in colours:
+            if rgb is not None:
+                for w in workers:
+                    w.submit(rgb)
+                updates += 1
+            if should_stop():
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        colours.close()
+        for w in workers:
+            w.stop()
+    return updates
+
+
 def main():
     cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description="Sync Tuya strips to the screen or to music.")
@@ -178,37 +219,10 @@ def main():
         raise SystemExit('Add at least one strip name to "strips" in config.json '
                          "(run test_strip.py with no arguments to list them).")
 
-    # Two copies driving the same strip fight each other and make it flicker.
-    lock = socket.socket()
-    try:
-        lock.bind(("127.0.0.1", 47812))
-    except OSError:
-        raise SystemExit("Another sync.py is already running. Stop it first (Ctrl+C in its terminal).")
-
-    bulb = tinytuya.BulbDevice
-    # Beats should snap; screen colours should glide.
-    transition = bulb.MUSIC_TRANSITION_JUMP if args.mode == "music" else bulb.MUSIC_TRANSITION_FADE
-    keep = args.mode == "music" and cfg["music"].get("colour") == "current"
-    workers = [StripWorker(d, cfg["music_mode"], transition, keep) for d in find_devices(cfg["strips"])]
-    for w in workers:
-        w.start()
-
-    colours = music_colours(cfg) if args.mode == "music" else screen_colours(cfg)
-    print(f"{args.mode} mode on {len(workers)} strip(s). Ctrl+C to stop.")
+    lock = acquire_lock()  # held until the process exits
+    print(f"{args.mode} mode on {len(cfg['strips'])} strip(s). Ctrl+C to stop.")
     deadline = time.perf_counter() + args.seconds
-    updates = 0
-    try:
-        for rgb in colours:
-            if rgb is not None:
-                for w in workers:
-                    w.submit(rgb)
-                updates += 1
-            if time.perf_counter() >= deadline:
-                break
-    except KeyboardInterrupt:
-        pass
-    for w in workers:
-        w.stop()
+    updates = run(cfg, args.mode, lambda: time.perf_counter() >= deadline)
     print(f"Stopped after {updates} colour updates.")
 
 

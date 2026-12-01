@@ -1,5 +1,8 @@
 {
-  "strips": ["Work table"],
+  "strips": [
+    "TV Lenovo Smart LED Lightstrip",
+    "Work table"
+  ],
   "mode": "screen",
   "fps": 12,
   "monitor": 1,

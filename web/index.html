@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Lighting</title>
+<style>
+  :root { color-scheme: dark; --bg:#101216; --card:#1a1d24; --line:#2a2f3a; --text:#e8eaf0; --dim:#9097a6; --accent:#ffb347; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 12px; font-weight:600; }
+  #status { font-size:13px; padding:4px 10px; border-radius:99px; background:var(--card); color:var(--dim); }
+  #status.on { color:#111; background:var(--accent); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  section[hidden] { display:none; }
+  .modes, .pair { display:grid; gap:8px; }
+  .modes { grid-template-columns:repeat(3,1fr); }
+  .pair { grid-template-columns:repeat(2,1fr); }
+  button { font:inherit; color:var(--text); background:#242833; border:1px solid var(--line); border-radius:10px; padding:14px 8px; cursor:pointer; }
+  button:hover { border-color:#4a5263; }
+  button.active { background:var(--accent); border-color:var(--accent); color:#111; font-weight:600; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  label.check { display:flex; align-items:center; gap:10px; padding:8px 0; }
+  input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+  .row { margin-top:14px; }
+  .row:first-of-type { margin-top:0; }
+  .row > label { display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px; }
+  .row output { color:var(--dim); }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select, input[type=color] { width:100%; font:inherit; color:var(--text); background:#242833; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  input[type=color] { height:44px; padding:4px; margin-top:8px; }
+  #error { color:#ff8a80; font-size:14px; margin:0 0 14px; }
+  #error:empty { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Home Lighting</h1><span id="status">Loading</span></header>
+  <p id="error" role="alert"></p>
+
+  <section>
+    <h2>Mode</h2>
+    <div class="modes">
+      <button data-mode="off">Off</button>
+      <button data-mode="screen">Screen</button>
+      <button data-mode="music">Music</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Strips</h2>
+    <div id="strips"></div>
+    <div class="pair" style="margin-top:10px">
+      <button id="power-on">Lights on</button>
+      <button id="power-off">Lights off</button>
+    </div>
+  </section>
+
+  <section id="music-settings" hidden>
+    <h2>Music</h2>
+    <div class="row">
+      <label for="colour-style">Colour</label>
+      <select id="colour-style">
+        <option value="current">Each strip's current colour</option>
+        <option value="rainbow">Changing colours</option>
+        <option value="pick">Pick a colour</option>
+      </select>
+      <input type="color" id="colour-pick" aria-label="Music colour" hidden>
+    </div>
+    <div class="row">
+      <label for="decay">Beat fade <output id="decay-out"></output></label>
+      <input type="range" id="decay" min="0" max="0.95" step="0.05">
+    </div>
+    <div class="row">
+      <label for="min-brightness">Brightness between beats <output id="min-brightness-out"></output></label>
+      <input type="range" id="min-brightness" min="0" max="0.6" step="0.02">
+    </div>
+  </section>
+
+  <section id="screen-settings" hidden>
+    <h2>Screen</h2>
+    <div class="row">
+      <label for="monitor">Display</label>
+      <select id="monitor"></select>
+    </div>
+    <div class="row">
+      <label for="smoothing">Smoothness <output id="smoothing-out"></output></label>
+      <input type="range" id="smoothing" min="0" max="0.95" step="0.05">
+    </div>
+    <div class="row">
+      <label for="saturation">Vividness <output id="saturation-out"></output></label>
+      <input type="range" id="saturation" min="0.5" max="3" step="0.1">
+    </div>
+  </section>
+
+  <section>
+    <h2>Speed</h2>
+    <div class="row">
+      <label for="fps">Updates per second <output id="fps-out"></output></label>
+      <input type="range" id="fps" min="2" max="15" step="1">
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let timer = null;
+
+async function call(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
+  const data = await res.json();
+  if (!res.ok) { $('error').textContent = data.error || 'Something went wrong.'; return; }
+  state = data;
+  render();
+}
+
+// Sliders fire many events while dragging; send only the last one.
+function later(patch) {
+  clearTimeout(timer);
+  timer = setTimeout(() => { timer = null; call('/api/state', patch); }, 250);
+}
+
+function render() {
+  const c = state.config, m = c.music;
+  $('error').textContent = state.error || '';
+  $('status').textContent = { off: 'Off', screen: 'Screen sync', music: 'Music' }[state.mode];
+  $('status').className = state.mode === 'off' ? '' : 'on';
+  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mode));
+  $('music-settings').hidden = state.mode !== 'music';
+  $('screen-settings').hidden = state.mode !== 'screen';
+
+  $('strips').replaceChildren(...state.strips.map((name) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = c.strips.includes(name);
+    box.onchange = () => call('/api/state', {
+      strips: [...document.querySelectorAll('#strips input')].filter((i) => i.checked).map((i) => i.parentElement.textContent),
+    });
+    label.append(box, name);
+    return label;
+  }));
+
+  const style = m.colour === 'current' ? 'current' : m.colour ? 'pick' : 'rainbow';
+  $('colour-style').value = style;
+  $('colour-pick').hidden = style !== 'pick';
+  if (style === 'pick') $('colour-pick').value = m.colour;
+
+  $('monitor').replaceChildren(...Array.from({ length: state.monitors }, (_, i) => new Option('Display ' + (i + 1), i + 1)));
+  $('monitor').value = c.monitor;
+
+  const sliders = { decay: m.decay, 'min-brightness': m.min_brightness, smoothing: c.smoothing, saturation: c.saturation_boost, fps: c.fps };
+  for (const [id, value] of Object.entries(sliders)) {
+    if (document.activeElement !== $(id)) $(id).value = value;
+    $(id + '-out').textContent = $(id).value;
+  }
+}
+
+document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => call('/api/state', { mode: b.dataset.mode }));
+$('power-on').onclick = () => call('/api/power', { on: true });
+$('power-off').onclick = () => call('/api/power', { on: false });
+$('colour-style').onchange = (e) => call('/api/state', {
+  music: { colour: { current: 'current', rainbow: null, pick: $('colour-pick').value || '#ff5500' }[e.target.value] },
+});
+$('colour-pick').oninput = (e) => later({ music: { colour: e.target.value } });
+$('monitor').onchange = (e) => call('/api/state', { monitor: +e.target.value });
+const bind = (id, patch) => $(id).oninput = (e) => { $(id + '-out').textContent = e.target.value; later(patch(+e.target.value)); };
+bind('decay', (v) => ({ music: { decay: v } }));
+bind('min-brightness', (v) => ({ music: { min_brightness: v } }));
+bind('smoothing', (v) => ({ smoothing: v }));
+bind('saturation', (v) => ({ saturation_boost: v }));
+bind('fps', (v) => ({ fps: v }));
+
+call('/api/state');
+setInterval(() => { if (!timer) call('/api/state'); }, 5000);
+</script>
+</body>
+</html>
