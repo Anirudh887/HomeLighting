@@ -17,7 +17,7 @@
   section[hidden], [hidden] { display:none !important; }
   .strip-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:12px; }
   .status { font-size:13px; color:#ff8a80; text-align:right; }
-  .modes { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .modes { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
   button { font:inherit; color:var(--text); background:#242833; border:1px solid var(--line); border-radius:10px; padding:12px 4px; cursor:pointer; }
   button:hover { border-color:#4a5263; }
   button.active { background:var(--accent); border-color:var(--accent); color:#111; font-weight:600; }
@@ -43,6 +43,7 @@
   [data-theme=neon] .strip[data-mode=off] { --glow:#b9b3e0; }
   [data-theme=neon] .strip[data-mode=screen] { --glow:#00e5ff; }
   [data-theme=neon] .strip[data-mode=music] { --glow:#ff2bd6; }
+  [data-theme=neon] .strip[data-mode=fire] { --glow:#ff7a1a; }
   [data-theme=neon] .strip:not([data-mode=off]) { border-color:var(--glow);
     box-shadow:0 0 12px color-mix(in srgb, var(--glow) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--glow) 8%, transparent); }
   [data-theme=neon] button { background:transparent; color:var(--dim); }
@@ -103,6 +104,7 @@
         <button data-mode="solid">Colour</button>
         <button data-mode="screen">Screen</button>
         <button data-mode="music">Music</button>
+        <button data-mode="fire">Fire</button>
       </div>
       <div class="row colour-row">
         <label>Colour</label>
@@ -238,7 +240,7 @@ function render() {
     // In the neon theme a strip in Colour mode glows in its own colour.
     if (s.mode === 'solid') el.style.setProperty('--glow', readable(s.colour)); else el.style.removeProperty('--glow');
     el.style.setProperty('--swatch', s.colour);
-    el.querySelector('.tag').textContent = { off: '', solid: 'Colour', screen: 'Screen sync', music: 'Music' }[s.mode];
+    el.querySelector('.tag').textContent = { off: '', solid: 'Colour', screen: 'Screen sync', music: 'Music', fire: 'Fireplace' }[s.mode];
     el.querySelector('.status').textContent = s.status.startsWith('not reachable') ? 'Not reachable' : '';
     el.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === s.mode));
     el.querySelector('.colour-row').hidden = !(s.mode === 'solid' || (s.mode === 'music' && style === 'strip'));

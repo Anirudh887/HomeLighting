@@ -1,5 +1,5 @@
 """Engine that drives each Tuya strip in its own mode: off, a solid colour,
-following the screen, or reacting to the PC's audio.
+following the screen, reacting to the PC's audio, or flickering like a fire.
 
 Normally started through app.py (the web panel). From the command line:
   .venv\\Scripts\\python.exe sync.py                              run the saved settings
@@ -23,7 +23,8 @@ change to settings.json (git-ignored), which is laid over the defaults.
   music.decay           how slowly a beat fades (0 = instantly, 0.95 = long glow)
   music.beat_hue_step   changing colours: how far the colour jumps on each beat
   music.hue_drift       changing colours: how fast the colour wanders between beats
-  strips.<name>.mode        "off", "solid", "screen" or "music"
+  strips.<name>.mode        "off", "solid", "screen", "music" or "fire" (a made-up
+                            fireplace flicker; needs no screen or sound)
   strips.<name>.colour      "#rrggbb" used by solid mode (and music with "strip")
   strips.<name>.brightness  0-1, scales every mode
   strips.<name>.edge        screen mode: "all", "top", "bottom", "left" or "right" -
@@ -31,6 +32,7 @@ change to settings.json (git-ignored), which is laid over the defaults.
 """
 import argparse
 import colorsys
+import random
 import socket
 import threading
 import time
@@ -41,6 +43,7 @@ import tinytuya
 
 from strips import connect, load_config, load_devices
 
+MODES = ("off", "solid", "screen", "music", "fire")
 STRIP_DEFAULTS = {"mode": "off", "colour": "#ffb347", "brightness": 1.0, "edge": "all"}
 EDGES = ("all", "top", "bottom", "left", "right")
 FADE = tinytuya.BulbDevice.MUSIC_TRANSITION_FADE  # screen colours glide
@@ -273,6 +276,25 @@ class MusicSource:
         self.recorder.__exit__(None, None, None)
 
 
+class Fire:
+    """One strip's fireplace: a glow that wanders like a flame, crackles
+    brighter now and then, and is redder when low and more golden when high.
+    Made up as it goes, nothing is captured from the screen."""
+
+    def __init__(self):
+        self.flame = self.target = 0.6
+
+    def step(self, dt):
+        """Advance by dt seconds and return (hue, saturation, brightness)."""
+        if random.random() < 3 * dt:       # the flame settles at a new height
+            self.target = random.uniform(0.4, 0.85)
+        if random.random() < 0.5 * dt:     # a log crackles
+            self.flame = min(1.0, self.flame + random.uniform(0.2, 0.4))
+        self.flame += (self.target - self.flame) * min(1.0, 5 * dt)
+        glow = max(0.2, min(1.0, self.flame + random.uniform(-0.06, 0.06)))
+        return (6 + 24 * glow) / 360, 1.0 - 0.12 * glow, glow
+
+
 def acquire_lock():
     """Two copies driving the same strip fight each other and make it flicker,
     so only one process (sync.py or app.py) may run at a time."""
@@ -305,6 +327,7 @@ class Engine:
 
     def run(self, get_cfg, should_stop=lambda: False):
         screen = music = None
+        fires = {}     # one flame per strip in fire mode, so they flicker apart
         applied = {}   # last steady state sent to each strip that is not streaming
         first = True
         try:
@@ -314,6 +337,7 @@ class Engine:
                 strips = {n: strip_settings(cfg, n) for n in self.devices}
                 screen_edges = {s["edge"] for s in strips.values() if s["mode"] == "screen"}
                 wants_music = any(s["mode"] == "music" for s in strips.values())
+                wants_fire = any(s["mode"] == "fire" for s in strips.values())
 
                 if music and (not wants_music or music.fps != cfg["fps"]):
                     music.close()
@@ -344,6 +368,9 @@ class Engine:
                         else:
                             rgb = hsv_rgb(hue, 1.0, value * level)
                         self.worker(name, cfg).submit(("stream", rgb, JUMP, 0))
+                    elif s["mode"] == "fire":
+                        hue, sat, value = fires.setdefault(name, Fire()).step(1 / cfg["fps"])
+                        self.worker(name, cfg).submit(("stream", hsv_rgb(hue, sat, value * level), FADE, 0))
                     else:
                         state = (s["mode"], s["colour"], level)
                         if applied.get(name) != state:
@@ -359,7 +386,7 @@ class Engine:
                 first = False
 
                 if not music:  # the audio read paces the loop; otherwise sleep
-                    interval = 1 / cfg["fps"] if screen else 0.2
+                    interval = 1 / cfg["fps"] if screen or wants_fire else 0.2
                     time.sleep(max(0, interval - (time.perf_counter() - tick)))
         except KeyboardInterrupt:
             pass
@@ -374,7 +401,7 @@ class Engine:
 def main():
     cfg = load_config()
     parser = argparse.ArgumentParser(description="Drive Tuya strips from the screen or from music.")
-    parser.add_argument("--mode", choices=["off", "solid", "screen", "music"],
+    parser.add_argument("--mode", choices=MODES,
                         help="override the mode of --strips (default: every strip in config.json)")
     parser.add_argument("--strips", nargs="+", help="strip names --mode applies to")
     parser.add_argument("--seconds", type=float, default=float("inf"))

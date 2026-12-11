@@ -80,7 +80,7 @@ class Controller:
                 if name not in self.engine.devices:
                     continue
                 s = c.setdefault("strips", {}).setdefault(name, dict(sync.STRIP_DEFAULTS))
-                if ps.get("mode") in ("off", "solid", "screen", "music"):
+                if ps.get("mode") in sync.MODES:
                     s["mode"] = ps["mode"]
                 if "colour" in ps and HEX.fullmatch(str(ps["colour"])):
                     s["colour"] = ps["colour"]
@@ -127,11 +127,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local_only():
             return
-        if self.path == "/":
+        path = self.path.split("?")[0]  # the page reads ?theme= itself
+        if path == "/":
             self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/icon.svg":
+        elif path == "/icon.svg":
             self.reply(200, ICON.read_bytes(), "image/svg+xml")
-        elif self.path == "/api/state":
+        elif path == "/api/state":
             self.reply(200, controller.state())
         else:
             self.reply(404, {"error": "Not found."})

@@ -31,6 +31,8 @@ Screen sync extras:
 - **Ignore black bars** leaves letterbox and pillarbox bars out of the colour.
 - **Edge sampling** makes a strip follow the top, bottom, left or right quarter
   of the picture instead of all of it.
+- **Fire** flickers a strip like a fireplace, from deep red embers to golden
+  flames. It is generated, so it needs nothing on screen and no sound.
 - **Horror look** keeps every colour between deep red and orange while
   brightness still follows the scene.
 
